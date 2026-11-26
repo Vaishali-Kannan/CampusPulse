@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CampusPulse OS — Smart Campus &amp; Lab Resource Issue Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/mobile.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="/static/native-bridge.bundle.js"></script>
+  <script src="/static/campus-twin.bundle.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 app-min-dvh transition-colors duration-200">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[110] flex flex-col gap-2 sm:max-w-sm pointer-events-none safe-top"></div>
+
+  <!-- Offline / Server Unreachable Banner -->
+  <div id="offline-banner" class="hidden fixed top-0 inset-x-0 z-[105] safe-top bg-rose-600 text-white text-xs font-semibold px-4 py-2 flex items-center justify-between gap-2 shadow-lg">
+    <span id="offline-banner-text" class="truncate">Offline — Waiting for network or CampusPulse server connection.</span>
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" onclick="openServerModal()" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30">Server</button>
+      <button type="button" onclick="refreshAll()" class="px-2.5 py-1 rounded-lg bg-white text-rose-700 font-bold">Retry</button>
+    </div>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="app-min-dvh safe-top safe-bottom safe-x flex items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-slate-100 via-indigo-50/40 to-cyan-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30">
+    <div class="w-full max-w-5xl grid lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+      <!-- Left Mission Control Hero + Credentials Form -->
+      <div class="lg:col-span-5 bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 shrink-0">
+                <i data-lucide="activity" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <h1 class="text-lg font-bold tracking-tight truncate">CampusPulse OS</h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Rathinam Technical Campus • RAALE #15</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openServerModal()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Configure Backend Server URL">
+                <i data-lucide="server" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Toggle Dark/Light Mode">
+                <i data-lucide="sun-moon" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight mb-2">Smart Lab &amp; Campus Issue Command</h2>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mb-5">
+            Zero-friction SLA tracking, atomic technician dispatch, duplicate radar, and live lab health diagnostics.
+          </p>
+
+          <form id="login-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Campus Email</label>
+              <input id="login-email" type="email" autocomplete="email" required placeholder="meenakshi.v@rathinam.in"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+              <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••••••"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <button type="submit"
+              class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              Sign In to Mission Control
+            </button>
+          </form>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>Demo Pass: <code class="mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400">CampusPulse@2026</code></span>
+          <button type="button" onclick="openServerModal()" class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="login-server-label" class="mono text-[11px] truncate max-w-[160px]">API Connected</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right 1-Click Demo Role Switcher -->
+      <div class="lg:col-span-7 bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">1-Click Hackathon Demo Access</span>
+            <h3 class="text-lg font-bold mt-0.5">Select a Campus Role Persona</h3>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">6 Seeded Accounts</span>
+        </div>
+        <div id="demo-users-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE VIEW -->
+  <div id="app-view" class="hidden app-min-dvh flex flex-col md:flex-row">
+    <!-- ADAPTIVE LEFT NAVIGATION RAIL (md:76px / lg:256px) for Tablets, Unfolded Foldables & Desktop -->
+    <aside class="hidden md:flex md:flex-col md:w-20 lg:w-64 shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 sticky top-0 h-dvh safe-top safe-bottom z-30">
+      <div class="p-3 lg:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-center lg:justify-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-md shrink-0">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div class="hidden lg:block min-w-0">
+          <div class="font-bold tracking-tight text-sm truncate">CampusPulse OS</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Rathinam • RAALE #15</div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-2 lg:p-3 space-y-1.5 overflow-y-auto">
+        <button type="button" id="rail-twin-btn" onclick="setViewMode('3d'); navigateSection('twin');" class="nav-rail-btn w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 font-semibold text-sm transition" title="3D Campus Digital Twin">
+          <i data-lucide="box" class="w-5 h-5 text-cyan-500 shrink-0"></i>
+          <span class="hidden lg:inline truncate">3D Campus Twin</span>
+        </button>
+
+        <button type="button" onclick="navigateSection('queue')" class="nav-rail-btn w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300 font-medium text-sm transition" title="Ticket Queue">
+          <i data-lucide="layers" class="w-5 h-5 shrink-0"></i>
+          <span class="hidden lg:inline truncate">Ticket Queue</span>
+        </button>
+
+        <button type="button" id="rail-health-btn" onclick="navigateSection('health')" class="nav-rail-btn w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300 font-medium text-sm transition" title="Lab Health & Analytics">
+          <i data-lucide="cpu" class="w-5 h-5 shrink-0"></i>
+          <span class="hidden lg:inline truncate">Lab Health</span>
+        </button>
+
+        <button type="button" onclick="openQrDrawer()" class="nav-rail-btn w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300 font-medium text-sm transition" title="Scan Lab QR">
+          <i data-lucide="qr-code" class="w-5 h-5 text-cyan-500 shrink-0"></i>
+          <span class="hidden lg:inline truncate">Scan Lab QR</span>
+        </button>
+
+        <button type="button" onclick="openNewTicketModal()" class="w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition mt-2" title="Report Issue">
+          <i data-lucide="plus-circle" class="w-5 h-5 shrink-0"></i>
+          <span class="hidden lg:inline truncate">Report Issue</span>
+        </button>
+      </nav>
+
+      <div class="p-2 lg:p-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+        <button type="button" onclick="openServerModal()" class="w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300 text-xs font-medium" title="Backend Server URL">
+          <i data-lucide="server" class="w-4 h-4 shrink-0"></i>
+          <span class="hidden lg:inline truncate">Server Settings</span>
+        </button>
+        <button type="button" onclick="toggleTheme()" class="w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300 text-xs font-medium" title="Toggle Dark/Light Theme">
+          <i data-lucide="sun-moon" class="w-4 h-4 shrink-0"></i>
+          <span class="hidden lg:inline truncate">Switch Theme</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENT COLUMN -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Command Bar -->
+      <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 glass-panel safe-top">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0 md:hidden shrink-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-md shrink-0">
+              <i data-lucide="activity" class="w-4 h-4"></i>
+            </div>
+            <div class="hidden sm:block min-w-0">
+              <div class="font-bold tracking-tight text-sm truncate">CampusPulse OS</div>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Rathinam • RAALE #15</p>
+            </div>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 min-w-0">
+            <span class="text-xs mono px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 shrink-0">LIVE</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400 truncate" id="header-platform-pill">Web Workspace</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-slate-900 shrink-0" role="group" aria-label="View Mode">
+              <button type="button" id="mode-btn-3d" onclick="setViewMode('3d')" class="px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition whitespace-nowrap">3D Twin</button>
+              <button type="button" id="mode-btn-2d" onclick="setViewMode('2d')" class="px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition whitespace-nowrap">2D</button>
+            </div>
+
+            <button type="button" onclick="refreshAll()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Sync Now">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Quick Role Switcher for Demo -->
+            <div class="relative">
+              <button type="button" onclick="toggleRoleSwitcher()" id="user-pill-btn"
+                class="inline-flex items-center gap-1 sm:gap-2 pl-1.5 sm:pl-2 pr-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs transition">
+                <span id="nav-role-badge" class="px-1.5 py-0.5 rounded-md font-semibold uppercase text-[9px] sm:text-[10px]"></span>
+                <span id="nav-user-name" class="font-semibold max-w-[64px] sm:max-w-[140px] truncate"></span>
+                <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              </button>
+              <div id="role-switcher-menu" class="hidden absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-2 z-50">
+                <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Quick Switch Persona</div>
+                <div id="role-switcher-list" class="space-y-1 max-h-64 overflow-y-auto"></div>
+                <div class="border-t border-slate-200 dark:border-slate-800 mt-2 pt-2 flex flex-col gap-1">
+                  <button type="button" onclick="openServerModal(); toggleRoleSwitcher(false);" class="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="server" class="w-4 h-4"></i> Backend Server URL
+                  </button>
+                  <button type="button" onclick="logout()" class="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" onclick="toggleTheme()" class="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Toggle Theme">
+              <i data-lucide="sun-moon" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Dashboard Container -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-6 main-mobile-pad space-y-5 sm:space-y-6 safe-x">
+        <!-- Role Banner -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 id="workspace-title" class="text-lg sm:text-2xl font-bold tracking-tight truncate">Mission Control</h2>
+            <p id="workspace-subtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400"></p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs text-slate-500 dark:text-slate-400 mono" id="live-clock">--:--:--</span>
+          </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <section id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4"></section>
+
+        <!-- INTERACTIVE 3D CAMPUS DIGITAL TWIN STAGE -->
+        <section id="twin-stage-section" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+          <!-- Stage Header HUD -->
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse shrink-0"></span>
+              <h3 class="text-sm sm:text-base font-bold truncate">Rathinam Campus 3D Digital Twin</h3>
+              <span id="twin-sync-badge" class="hidden sm:inline-flex mono text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Live Sync</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button type="button" id="twin-sky-btn" onclick="toggleTwinAtmosphere()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold" title="Switch 3D Campus Sky (Daylight / Night)">
+                <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i>
+                <span>Daylight</span>
+              </button>
+              <button type="button" id="twin-tour-btn" onclick="toggleTwinTour()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">
+                <i data-lucide="compass" class="w-3.5 h-3.5 text-cyan-500"></i>
+                <span>Guided Tour</span>
+              </button>
+              <button type="button" onclick="resetTwinView()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold" title="Reset Camera View (R)">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Reset View</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Canvas + Floating Spatial Inspector -->
+          <div class="relative w-full h-[340px] sm:h-[440px] lg:h-[520px] bg-sky-200 dark:bg-slate-950">
+            <div id="campus-twin-canvas" class="w-full h-full" aria-label="Interactive 3D Campus Digital Twin Canvas"></div>
+
+            <!-- WebGL Unavailable Fallback -->
+            <div id="twin-webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900 text-slate-200">
+              <i data-lucide="monitor-off" class="w-10 h-10 text-amber-400 mb-2"></i>
+              <p class="text-sm font-bold">3D WebGL Renderer Unavailable on This Device</p>
+              <p class="text-xs text-slate-400 mt-1">Use the accessible Zone Quick-Jump bar below or switch to 2D Classic mode.</p>
+            </div>
+
+            <!-- Spatial Legend Pill -->
+            <div class="pointer-events-none absolute top-3 left-3 hidden sm:flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/75 text-slate-200 text-[11px] backdrop-blur border border-slate-800">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Operational</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Elevated</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Critical/Breached</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rotate-45 bg-cyan-400"></span> QR Asset Pin</span>
+            </div>
+
+            <!-- Spatial Hint -->
+            <div class="pointer-events-none absolute bottom-3 left-3 hidden md:block px-2.5 py-1 rounded-lg bg-slate-950/70 text-slate-300 text-[11px] backdrop-blur border border-slate-800/80">
+              Drag/Touch to Orbit • Pinch/Scroll to Zoom • Tap Building or QR Pin to Inspect
+            </div>
+
+            <!-- Spatial Inspector Overlay Card -->
+            <div id="twin-inspector-card" class="hidden absolute bottom-3 right-3 left-3 sm:left-auto sm:w-80 md:w-96 max-h-[85%] overflow-y-auto rounded-2xl border border-slate-700/80 bg-slate-950/90 text-slate-100 p-4 shadow-2xl backdrop-blur-md space-y-3 z-10"></div>
+          </div>
+
+          <!-- Accessible Keyboard & Touch Quick-Jump Strip -->
+          <div class="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+            <div class="flex items-center gap-2 overflow-x-auto pb-0.5" id="twin-zone-pills" role="navigation" aria-label="Campus Zone Camera Shortcuts"></div>
+          </div>
+        </section>
+
+        <!-- Admin-only Analytics & Health Matrix -->
+        <section id="admin-command-section" class="hidden space-y-5 sm:space-y-6">
+          <!-- Interactive Lab & Campus Health Matrix -->
+          <div id="health-section" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+                  <i data-lucide="cpu" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+                  Interactive Lab &amp; Campus Health Matrix
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Live operational pulse across Rathinam zones. Tap any zone to filter tickets.</p>
+              </div>
+              <button type="button" onclick="clearZoneFilter()" id="clear-zone-btn" class="hidden text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline self-start sm:self-auto">Clear Zone Filter</button>
+            </div>
+            <div id="health-matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+              <h4 class="text-sm font-bold mb-3 flex items-center gap-2">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-cyan-500"></i> By Category
+              </h4>
+              <div class="h-48 sm:h-52"><canvas id="chart-category"></canvas></div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+              <h4 class="text-sm font-bold mb-3 flex items-center gap-2">
+                <i data-lucide="bar-chart-2" class="w-4 h-4 text-amber-500"></i> By Priority
+              </h4>
+              <div class="h-48 sm:h-52"><canvas id="chart-priority"></canvas></div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm md:col-span-2 xl:col-span-1">
+              <h4 class="text-sm font-bold mb-3 flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-emerald-500"></i> Technician Workload
+              </h4>
+              <div class="h-48 sm:h-52"><canvas id="chart-technician"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Filter Bar + Ticket Queue -->
+        <section id="queue-section" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h3 id="queue-title" class="text-sm sm:text-base font-bold">Ticket Queue</h3>
+                <span id="ticket-count-badge" class="mono text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+              </div>
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/5 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer select-none">
+                <input type="checkbox" id="filter-overdue" onchange="loadTickets()" class="rounded text-rose-600 focus:ring-rose-500" />
+                <span>SLA Breached Only</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div class="relative sm:col-span-2">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                <input id="filter-search" type="text" placeholder="Search ID, title, or location..."
+                  oninput="debouncedLoadTickets()"
+                  class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <select id="filter-status" onchange="loadTickets()" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs sm:text-sm">
+                <option value="">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="Assigned">Assigned</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <select id="filter-priority" onchange="loadTickets()" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs sm:text-sm">
+                <option value="">All Priorities</option>
+                <option value="Critical">Critical (2h SLA)</option>
+                <option value="High">High (6h SLA)</option>
+                <option value="Medium">Medium (24h SLA)</option>
+                <option value="Low">Low (48h SLA)</option>
+              </select>
+              <select id="filter-category" onchange="loadTickets()" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs sm:text-sm">
+                <option value="">All Categories</option>
+                <option value="Hardware">Hardware</option>
+                <option value="Software">Software</option>
+                <option value="Network">Network</option>
+                <option value="Facility">Facility</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="tickets-list" class="divide-y divide-slate-200 dark:divide-slate-800"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ADAPTIVE COMPACT MOBILE BOTTOM NAVIGATION (< md) -->
+    <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 glass-panel safe-bottom safe-x">
+      <div class="grid grid-cols-5 items-center h-16 px-1">
+        <button type="button" onclick="setViewMode('3d'); navigateSection('twin');" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">
+          <i data-lucide="box" class="w-5 h-5"></i>
+          <span>3D Twin</span>
+        </button>
+        <button type="button" onclick="navigateSection('queue')" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+          <i data-lucide="layers" class="w-5 h-5"></i>
+          <span>Queue</span>
+        </button>
+        <button type="button" onclick="openNewTicketModal()" class="flex flex-col items-center justify-center">
+          <span class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30">
+            <i data-lucide="plus" class="w-6 h-6"></i>
+          </span>
+        </button>
+        <button type="button" onclick="openQrDrawer()" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <i data-lucide="qr-code" class="w-5 h-5 text-cyan-500"></i>
+          <span>Scan QR</span>
+        </button>
+        <button type="button" onclick="openAccountSheet()" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <i data-lucide="user-cog" class="w-5 h-5"></i>
+          <span>Account</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- NEW TICKET MODAL (Bottom Sheet on Phone, Centered on Tablet/Desktop) -->
+  <div id="new-ticket-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex adaptive-modal-backdrop justify-center p-0 sm:p-4">
+    <div class="adaptive-modal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-bold">Report Campus / Lab Issue</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Auto-assigns SLA deadline &amp; scans for active duplicates.</p>
+        </div>
+        <button type="button" onclick="closeNewTicketModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Non-blocking Duplicate Warning Banner -->
+      <div id="duplicate-warning-banner" class="hidden mb-4 p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200 text-xs space-y-2">
+        <div class="flex items-center gap-2 font-bold">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500 shrink-0"></i>
+          <span>Possible Active Duplicate Detected (Non-Blocking)</span>
+        </div>
+        <div id="duplicate-matches-list" class="space-y-1.5"></div>
+      </div>
+
+      <form id="new-ticket-form" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Issue Title *</label>
+          <input id="nt-title" type="text" required minlength="3" maxlength="160" placeholder="e.g., GPU Rig 12 CUDA driver failure"
+            oninput="debouncedDuplicateCheck()"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Category *</label>
+            <select id="nt-category" required onchange="debouncedDuplicateCheck()"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+              <option value="Hardware">Hardware</option>
+              <option value="Software">Software</option>
+              <option value="Network">Network</option>
+              <option value="Facility">Facility</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Priority (Sets SLA) *</label>
+            <select id="nt-priority" required
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+              <option value="Critical">Critical (2h SLA)</option>
+              <option value="High">High (6h SLA)</option>
+              <option value="Medium" selected>Medium (24h SLA)</option>
+              <option value="Low">Low (48h SLA)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Location / Lab Bench *</label>
+            <input id="nt-location" type="text" required minlength="2" placeholder="CSE AI Lab - Rig 12"
+              oninput="debouncedDuplicateCheck()"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Department *</label>
+            <select id="nt-department" required
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+              <option value="CSE (AI&ML)">CSE (AI&amp;ML)</option>
+              <option value="ECE">ECE</option>
+              <option value="Facilities">Facilities</option>
+              <option value="Administration">Administration</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1">Detailed Description *</label>
+          <textarea id="nt-description" rows="3" required minlength="5" placeholder="Describe error codes, observed symptoms, and impact..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold">Evidence Photo (Optional • JPG, PNG, WEBP ≤ 5MB)</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="nt-native-camera-btn" onclick="captureNewTicketPhoto()" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">
+              <i data-lucide="camera" class="w-4 h-4"></i> Camera / Gallery
+            </button>
+            <input id="nt-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onchange="previewSelectedFile(this)"
+              class="flex-1 min-w-[200px] text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950 dark:file:text-indigo-300 hover:file:bg-indigo-100" />
+          </div>
+          <div id="nt-file-preview" class="hidden items-center gap-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">
+            <img id="nt-file-thumb" src="" alt="Preview" class="w-12 h-12 rounded-lg object-cover" />
+            <span id="nt-file-name" class="truncate flex-1 font-medium"></span>
+            <button type="button" onclick="clearSelectedPhoto()" class="text-rose-500 font-semibold px-2">Remove</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNewTicketModal()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-600/20">Submit Ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TICKET DETAIL DRAWER -->
+  <div id="ticket-detail-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex justify-end">
+    <div class="bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 w-full max-w-2xl h-dvh overflow-y-auto p-4 sm:p-6 safe-top safe-bottom shadow-2xl space-y-5">
+      <div id="ticket-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- ADMIN SMART ASSIGNMENT MODAL -->
+  <div id="assign-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex adaptive-modal-backdrop justify-center p-0 sm:p-4">
+    <div class="adaptive-modal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold">Smart Technician Load-Balancer</h3>
+          <p id="assign-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400"></p>
+        </div>
+        <button type="button" onclick="closeAssignModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="assign-tech-list" class="space-y-2.5"></div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Dispatch Note (Optional)</label>
+        <input id="assign-note" type="text" placeholder="e.g., Priority dispatch for morning lab batch"
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm" />
+      </div>
+    </div>
+  </div>
+
+  <!-- QR WORKSTATION SCANNER & TAG GENERATOR DRAWER -->
+  <div id="qr-drawer" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex justify-end">
+    <div class="bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 w-full max-w-xl h-dvh overflow-y-auto p-4 sm:p-6 safe-top safe-bottom shadow-2xl space-y-5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <i data-lucide="qr-code" class="w-5 h-5 text-cyan-500 shrink-0"></i>
+            <span class="truncate">QR Workstation Tag &amp; Scanner</span>
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Scan a campus lab asset QR to auto-fill a ticket, or print new asset stickers.</p>
+        </div>
+        <button type="button" onclick="closeQrDrawer()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+        <button type="button" id="qr-tab-scan" onclick="switchQrTab('scan')" class="py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 shadow">Scan / Simulate QR</button>
+        <button type="button" id="qr-tab-gen" onclick="switchQrTab('gen')" class="py-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400">Generate Printable Tag</button>
+      </div>
+
+      <!-- Scan Tab -->
+      <div id="qr-scan-panel" class="space-y-4">
+        <div class="flex gap-2">
+          <input id="qr-code-input" type="text" placeholder="Enter code e.g. QR-CSE-AI-12"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm mono uppercase" />
+          <button type="button" onclick="simulateQrScan()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold shrink-0">Scan</button>
+        </div>
+
+        <div id="qr-scan-result" class="hidden p-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 space-y-3"></div>
+
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Registered Campus Lab Tags (Tap to Scan)</div>
+          <div id="qr-catalog-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Generator Tab -->
+      <div id="qr-gen-panel" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">QR Asset Code</label>
+            <input id="qr-gen-code" type="text" value="QR-CSE-AI-15" oninput="renderQrTag()"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs mono uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Department</label>
+            <select id="qr-gen-dept" onchange="renderQrTag()"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs">
+              <option value="CSE (AI&ML)">CSE (AI&amp;ML)</option>
+              <option value="ECE">ECE</option>
+              <option value="Facilities">Facilities</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold mb-1">Location / Lab Asset Name</label>
+            <input id="qr-gen-loc" type="text" value="CSE AI Lab - Rig 15" oninput="renderQrTag()"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs" />
+          </div>
+        </div>
+
+        <div id="qr-print-card" class="p-4 sm:p-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white text-slate-900 flex flex-col sm:flex-row items-center gap-4 sm:gap-5 text-center sm:text-left">
+          <div id="qr-canvas-box" class="p-2 bg-white rounded-xl border border-slate-200 shrink-0"></div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-600">CampusPulse OS Asset Tag</div>
+            <div id="qr-preview-loc" class="text-base font-extrabold truncate mt-0.5">CSE AI Lab - Rig 15</div>
+            <div id="qr-preview-dept" class="text-xs text-slate-600">CSE (AI&amp;ML) • Rathinam Technical Campus</div>
+            <div id="qr-preview-code" class="mono text-xs font-bold mt-2 px-2 py-0.5 rounded bg-slate-100 inline-block">QR-CSE-AI-15</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" onclick="shareGeneratedQr()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+            <i data-lucide="share-2" class="w-4 h-4"></i> Share Tag
+          </button>
+          <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+            <i data-lucide="printer" class="w-4 h-4"></i> Print Sticker
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE ACCOUNT & PERSONA SHEET -->
+  <div id="account-sheet" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex adaptive-modal-backdrop justify-center p-0 sm:p-4">
+    <div class="adaptive-modal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Account &amp; Campus Persona</h3>
+        <button type="button" onclick="closeAccountSheet()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="account-sheet-summary" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1"></div>
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Switch Demo Persona</div>
+        <div id="account-sheet-personas" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeAccountSheet(); openServerModal();" class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <i data-lucide="server" class="w-4 h-4"></i> Server URL
+        </button>
+        <button type="button" onclick="closeAccountSheet(); logout();" class="py-2.5 px-3 rounded-xl bg-rose-600/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BACKEND SERVER CONFIGURATION MODAL -->
+  <div id="server-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex adaptive-modal-backdrop justify-center p-0 sm:p-4">
+    <div class="adaptive-modal-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Backend Server Connection</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Configure the FastAPI endpoint for mobile or LAN sync.</p>
+        </div>
+        <button type="button" onclick="closeServerModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">API Server Base URL</label>
+          <input id="server-url-input" type="url" placeholder="http://10.0.2.2:8000"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs mono" />
+          <p class="text-[11px] text-slate-400 mt-1">Android Emulator: <code>http://10.0.2.2:8000</code> • iOS Simulator: <code>http://127.0.0.1:8000</code> • Device: LAN IP or HTTPS URL</p>
+        </div>
+        <div id="server-test-status" class="hidden text-xs p-2.5 rounded-xl border"></div>
+        <div class="flex flex-wrap justify-between gap-2">
+          <button type="button" onclick="resetServerUrl()" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium">Reset Default</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="testServerConnection()" class="px-3.5 py-2 rounded-xl border border-indigo-500/40 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">Test Health</button>
+            <button type="button" onclick="saveServerUrl()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-APP IMAGE LIGHTBOX MODAL -->
+  <div id="lightbox-modal" class="hidden fixed inset-0 z-[90] bg-slate-950/95 flex flex-col items-center justify-center p-4 safe-top safe-bottom">
+    <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3">
+      <span id="lightbox-caption" class="text-xs sm:text-sm font-semibold truncate"></span>
+      <button type="button" onclick="closeLightbox()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <img id="lightbox-img" src="" alt="Evidence Attachment" class="max-h-[80dvh] max-w-full rounded-xl object-contain shadow-2xl" />
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

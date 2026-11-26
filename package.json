@@ -1,0 +1,32 @@
+{
+  "name": "campuspulse-os-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CampusPulse OS cross-platform Android & iOS mobile app (Capacitor)",
+  "scripts": {
+    "build:bridge": "esbuild mobile/native-bridge.js --bundle --format=iife --global-name=CampusNative --outfile=app/static/native-bridge.bundle.js --minify",
+    "build:twin": "esbuild mobile/campus-twin.js --bundle --format=iife --global-name=CampusTwin --outfile=app/static/campus-twin.bundle.js --minify",
+    "build:web": "npm run build:bridge && npm run build:twin && node scripts/sync-www.mjs",
+    "cap:sync": "npm run build:web && npx cap sync",
+    "android:apk": "npm run cap:sync && node scripts/build-android.mjs",
+    "ios:sync": "npm run cap:sync && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/camera": "^6.1.2",
+    "@capacitor/core": "^6.2.1",
+    "@capacitor/keyboard": "^6.0.3",
+    "@capacitor/network": "^6.0.3",
+    "@capacitor/share": "^6.0.3",
+    "@capacitor/splash-screen": "^6.0.4",
+    "@capacitor/status-bar": "^6.0.2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/ios": "^6.2.1",
+    "esbuild": "^0.24.2",
+    "playwright-core": "^1.65.1"
+  }
+}
